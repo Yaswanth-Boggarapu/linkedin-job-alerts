@@ -1,29 +1,29 @@
 {
-  "at": "2026-12-16T01:31:39+00:00",
+  "at": "2026-12-16T16:18:56+00:00",
   "dedupe": {
-    "dup_content": 12,
-    "dup_id": 102,
-    "new": 49,
-    "repost": 5,
-    "total": 163
+    "dup_content": 2,
+    "dup_id": 143,
+    "new": 20,
+    "repost": 0,
+    "total": 165
   },
   "failures": [],
   "fetched": {
     "_dropped": {
-      "by_title": 113,
-      "dup_in_run": 41
+      "by_title": 68,
+      "dup_in_run": 23
     },
     "_enrichment": {
       "dead": 0,
-      "enriched": 13,
-      "reclassified": 3,
-      "with_applicants": 13
+      "enriched": 3,
+      "reclassified": 1,
+      "with_applicants": 3
     },
     "glassdoor": 90,
-    "gradireland": 52,
-    "indeed": 85,
-    "linkedin": 90
+    "gradireland": 55,
+    "indeed": 81,
+    "linkedin": 30
   },
-  "new": 49,
+  "new": 20,
   "recipients": 1
 }
