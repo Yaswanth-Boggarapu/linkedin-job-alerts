@@ -4,13 +4,32 @@ import os
 
 # Narrow queries beat one broad one: each stays well under LinkedIn's
 # rate limit instead of paging deep enough to get blocked.
+# Every role runs every day. Most important first, so if LinkedIn starts
+# throttling part-way through, the tail is what gets lost.
 ROLES = [
-    "machine learning engineer",
-    "data engineer",
-    "data scientist",
-    "data analyst",
     "ai engineer",
+    "machine learning engineer",
+    "data scientist",
+    "data engineer",
+    "data analyst",
+    "graduate data",
+    "applied ai engineer",
+    "genai engineer",
+    "llm engineer",
+    "analytics engineer",
+    "software engineer",
+    "graduate software engineer",
+    "automation engineer",
+    "business intelligence analyst",
 ]
+
+
+def roles_for_run():
+    """All roles, or a comma-separated SCAN_ROLES override for manual runs."""
+    pinned = os.environ.get("SCAN_ROLES", "")
+    chosen = [r.strip() for r in pinned.split(",") if r.strip()]
+    return chosen or list(ROLES)
+
 
 # Open to anywhere in Ireland, so search the country rather than a city list.
 # One location keeps the query count low enough to add more boards.
@@ -21,6 +40,28 @@ LOCATIONS = ["Ireland"]
 # disabled in the EU, so both were dropped after probing rather than left
 # in to burn ~40s a run returning nothing. They need a proxy layer.
 SITES = ["linkedin", "indeed"]
+
+# Direct ATS boards from ats-map.json (see ats_source.py). Official
+# public JSON APIs, filtered to Ireland/relevant titles locally.
+USE_ATS_BOARDS = True
+# discover.py guesses slugs from company names, so a match can be somebody
+# else's board. These are skipped, as "provider:slug". Listed here rather than
+# deleted from ats-map.json, because the next discovery run would re-add them.
+ATS_SKIP = {
+    "ashby:adapt",          # Adapt API, a US insurance startup
+    "recruitee:meta",       # one London post, listed under a university
+    # One to three posts each and could not be confirmed as the real employer.
+    # Open the board by hand, then remove the line if it is genuine.
+    "recruitee:google",
+    "recruitee:accenture",
+    "recruitee:ey",
+    "recruitee:personio",
+}
+ATS_TITLE_KEYWORDS = [
+    "data", "machine learning", "artificial intelligence", "ai engineer",
+    "analytics", "business intelligence", "python", "software engineer",
+    "software developer", "automation engineer", "graduate", "statistic",
+]
 
 # gradireland has its own adapter rather than going through JobSpy.
 USE_GRADIRELAND = True
@@ -48,7 +89,8 @@ FIRECRAWL_GLASSDOOR = ["data", "analytics", "machine-learning"]
 FIRECRAWL_JOBS_IE = []
 
 RESULTS_PER_QUERY = 40
-HOURS_OLD = 26          # slight overlap with the daily cron; dedupe handles it
+HOURS_OLD = 26          # minimum window; dedupe handles the overlap
+MAX_HOURS_OLD = 72      # scan.hours_old() widens to this after a late run
 DELAY_BETWEEN_QUERIES = 4
 
 # Drop anything whose title matches these before it reaches you.
@@ -56,7 +98,7 @@ DELAY_BETWEEN_QUERIES = 4
 # "Leadership". "architect" was dropped: Data Architect is often a mid-level
 # title in Ireland and worth seeing.
 TITLE_EXCLUDE = [
-    "senior", "snr", "staff", "principal", "lead", "manager",
+    "senior", "snr", "sr", "staff", "principal", "lead", "manager",
     "director", "head", "vp",
 ]
 

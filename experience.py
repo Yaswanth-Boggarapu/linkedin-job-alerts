@@ -13,6 +13,8 @@ Patterns are word-bounded on purpose. Plain substring matching turns
 
 import re
 
+import filters
+
 UNKNOWN = (9, "Not stated")
 
 # Checked in order, first hit wins, so the most junior patterns come first:
@@ -39,21 +41,12 @@ _COMPILED = [
     for rank, label, pattern in TIERS
 ]
 
-# "3+ years", "2-4 years experience", "minimum of 5 years"
-_YEARS = re.compile(r"(\d{1,2})\s*(?:\+|plus|-\s*\d{1,2})?\s*years?", re.I)
-
 
 def _from_years(text):
-    """Lowest year count mentioned, when the text is talking about experience."""
-    if not text or "experience" not in text.lower():
+    """Lowest years requirement in the description, as (rank, label)."""
+    low = filters.required_years(text)
+    if low is None:
         return None
-
-    found = [int(m.group(1)) for m in _YEARS.finditer(text)]
-    found = [y for y in found if y <= 20]
-    if not found:
-        return None
-
-    low = min(found)
     if low <= 1:
         return 0, "0-1 yrs"
     if low <= 2:

@@ -17,7 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
+import conversion
 import experience
+import filters
 
 log = logging.getLogger(__name__)
 
@@ -97,13 +99,24 @@ def enrich(jobs, timeout=15, workers=4, pause=0.4):
         list(pool.map(lambda j: _fetch_one(j, timeout), todo))
         time.sleep(pause)
 
+    fetched_now = {id(j) for j in todo}
     kept, dead, reclassified, enriched = [], 0, 0, 0
+    dropped = {}
     for job in jobs:
         if job.pop("_dead", False):
             dead += 1
             continue
+        # Descriptions that only arrive here get the same deadline and
+        # hard-filter pass scan.py gives the ones it already had.
+        filters.stamp_deadline(job)
+        reason = filters.hard_filter(job)
+        if reason:
+            dropped[reason] = dropped.get(reason, 0) + 1
+            continue
+        # Re-score while the description is still here; it goes below.
+        conversion.assess(job)
         if job.get("description"):
-            enriched += 1
+            enriched += id(job) in fetched_now
             # A description often reveals seniority the title did not.
             if job.get("exp_rank", 9) == 9:
                 rank, label = experience.classify(job)
@@ -116,6 +129,7 @@ def enrich(jobs, timeout=15, workers=4, pause=0.4):
 
     with_signals = sum(1 for j in kept if j.get("applicants_text"))
     stats = {"enriched": enriched, "dead": dead,
-             "reclassified": reclassified, "with_applicants": with_signals}
+             "reclassified": reclassified, "with_applicants": with_signals,
+             "hard_dropped": dropped}
     log.info("enrichment: %s", stats)
     return kept, stats

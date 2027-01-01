@@ -6,9 +6,11 @@ import sys
 from datetime import datetime, timezone
 
 import config
+import conversion
 import enrich
 import notify
 import notion_source
+import profile_source
 import scan
 import seen_store
 
@@ -37,6 +39,10 @@ def run():
 
     # Roles already in the Notion tracker never need reporting again.
     applied = notion_source.applied_keys()
+    fetched["_notion"] = notion_source.status
+    fetched["_profile"] = "ok" if profile_source.configured() else "missing"
+    if notion_source.status.startswith("failed"):
+        failures.append(f"notion: {notion_source.status}")
     if applied:
         before = len(jobs)
         jobs = [j for j in jobs if not notion_source.already_applied(j, applied)]
@@ -57,8 +63,8 @@ def run():
         notify.send_email([], failures, False, fetched)
         return 0
 
-    # Most junior first; reposts sink within their tier; then company for
-    # a stable order run to run.
+    # Urgent deadlines first, then January priority band and estimate;
+    # reposts sink within their tier; company for a stable order.
     if config.ENRICH_SHORTLIST:
         fresh, enrich_stats = enrich.enrich(fresh)
         fetched["_enrichment"] = enrich_stats
@@ -67,11 +73,7 @@ def run():
             notify.send_email([], failures, False, fetched)
             return 0
 
-    fresh.sort(key=lambda j: (
-        j.get("exp_rank", 9),
-        j.get("is_repost", False),
-        (j.get("company") or "").lower(),
-    ))
+    fresh.sort(key=conversion.sort_key)
 
     _write_run_log(stats, fetched, failures, len(fresh))
 

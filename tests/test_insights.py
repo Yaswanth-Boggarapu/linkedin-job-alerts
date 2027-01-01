@@ -105,3 +105,8 @@ def test_badges_cover_every_source():
 
 def test_bad_rating_is_skipped_not_fatal():
     assert insights.badges({"company_rating": "n/a"}) == []
+
+
+def test_days_until_accepts_iso_deadline():
+    assert insights.days_until("2999-01-01") > 0
+    assert insights.days_until("2000-01-01") < 0

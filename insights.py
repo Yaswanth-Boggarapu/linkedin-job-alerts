@@ -71,13 +71,19 @@ def competition(count, capped, age_hours):
 
 
 def days_until(timestamp):
-    """Whole days until a unix timestamp. Negative once past."""
+    """Whole days until a deadline: unix timestamp or ISO date string."""
     if not timestamp:
         return None
     try:
         when = datetime.fromtimestamp(int(timestamp), tz=timezone.utc)
     except (ValueError, OSError, OverflowError, TypeError):
-        return None
+        try:
+            when = datetime.fromisoformat(
+                str(timestamp).replace("Z", "+00:00"))
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
     return (when - datetime.now(timezone.utc)).days
 
 

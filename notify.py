@@ -6,11 +6,13 @@ is deliberately a short summary. The full table goes by email.
 
 import logging
 import smtplib
+from html import escape
 from email.message import EmailMessage
 
 import requests
 
 import config
+import conversion
 import insights
 
 log = logging.getLogger(__name__)
@@ -25,6 +27,25 @@ SITE_NAMES = {
     "zip_recruiter": "ZipRecruiter",
 }
 
+
+def _e(value):
+    """Scraped text goes into HTML, so none of it is trusted."""
+    return escape(str(value if value is not None else ""), quote=True)
+
+
+def _href(url):
+    url = str(url or "")
+    return _e(url) if url.lower().startswith(("https://", "http://")) else "#"
+
+
+def _site_name(site):
+    """Display name, including ats:<provider> sources."""
+    site = site or ""
+    if site.startswith("ats:"):
+        return "ATS " + site[4:].replace("_", " ").title()
+    return SITE_NAMES.get(site, site)
+
+
 TH = "padding:8px 12px;text-align:left;border-bottom:2px solid #ddd;font-size:13px"
 TD = "padding:8px 12px;border-bottom:1px solid #eee;vertical-align:top"
 
@@ -34,16 +55,59 @@ def _signals_cell(job):
     source gave one. Sources differ in what they expose, so most rows will
     show only a couple of these."""
     parts = []
+    if job.get("deadline"):
+        label = ("URGENT closes " if job.get("urgent") else "closes ")
+        parts.append(
+            f"<span style='display:inline-block;background:#f4f4f4;"
+            f"color:{'#c00' if job.get('urgent') else '#b26a00'};"
+            f"border-radius:3px;padding:1px 6px;margin:0 3px 3px 0;"
+            f"font-size:11px;white-space:nowrap'>"
+            f"{label}{_e(job['deadline'])}</span>")
+    if job.get("language_requirement"):
+        parts.append(
+            f"<span style='display:inline-block;background:#f4f4f4;"
+            f"color:#b26a00;border-radius:3px;padding:1px 6px;"
+            f"margin:0 3px 3px 0;font-size:11px;white-space:nowrap'>"
+            f"{_e(job['language_requirement'])} required</span>")
+    for gap in job.get("core_gaps") or []:
+        label = gap["name"] + (" essential" if gap.get("essential") else " mentioned")
+        colour = "#c00" if gap.get("essential") else "#b26a00"
+        parts.append(
+            f"<span style='display:inline-block;background:#f4f4f4;"
+            f"color:{colour};border-radius:3px;padding:1px 6px;"
+            f"margin:0 3px 3px 0;font-size:11px;white-space:nowrap'>"
+            f"{_e(label)}</span>")
+    if job.get("years_required") is not None:
+        parts.append(
+            f"<span style='display:inline-block;background:#f4f4f4;"
+            f"color:#555;border-radius:3px;padding:1px 6px;"
+            f"margin:0 3px 3px 0;font-size:11px;white-space:nowrap'>"
+            f"{job['years_required']} yrs required</span>")
+    model = job.get("employment_model")
+    if model and model != "Unknown":
+        colour = "#c00" if model in ("Contractor Own Company", "Freelance") else "#555"
+        parts.append(
+            f"<span style='display:inline-block;background:#f4f4f4;"
+            f"color:{colour};border-radius:3px;padding:1px 6px;"
+            f"margin:0 3px 3px 0;font-size:11px;white-space:nowrap'>"
+            f"{model}</span>")
+    if job.get("target_company"):
+        parts.append(
+            "<span style='display:inline-block;background:#eef6ee;"
+            "color:#1a7f37;border-radius:3px;padding:1px 6px;"
+            "margin:0 3px 3px 0;font-size:11px;white-space:nowrap'>"
+            "target company</span>")
+
     for badge in insights.badges(job):
         colour = "#b26a00" if ("busy" in badge or "closes" in badge) else "#555"
         parts.append(
             f"<span style='display:inline-block;background:#f4f4f4;color:{colour};"
             f"border-radius:3px;padding:1px 6px;margin:0 3px 3px 0;"
-            f"font-size:11px;white-space:nowrap'>{badge}</span>")
+            f"font-size:11px;white-space:nowrap'>{_e(badge)}</span>")
 
     if job.get("apply_url"):
         parts.append(
-            f"<a href='{job['apply_url']}' style='font-size:11px'>apply direct</a>")
+            f"<a href='{_href(job['apply_url'])}' style='font-size:11px'>apply direct</a>")
 
     return "".join(parts)
 
@@ -56,14 +120,31 @@ def _rows(jobs):
         exp = job.get("exp_label") or "Not stated"
         # Grey out the ones we couldn't classify so the real signal stands out.
         exp_style = "color:#999" if exp == "Not stated" else "color:#1a7f37;font-weight:600"
+        estimate = job.get("priority_estimate")
+        band = job.get("priority_band") or "unscored"
+        action = job.get("priority_action") or ""
+        if job.get("title_only"):
+            action += " (scored on title only)"
+        band_colour = {
+            "7+ priority": "#1a7f37",
+            "6.5-6.9 review": "#1a7f37",
+            "6.0-6.4 warm only": "#b26a00",
+            "under 6 skip": "#c00",
+        }.get(band, "#666")
+        priority = (
+            f"<strong style='color:{band_colour}'>"
+            f"{estimate if estimate is not None else '?'} {band}</strong>"
+            f"<br><span style='color:#666;font-size:11px'>{action}</span>"
+        )
         out.append(
             f"<tr>"
-            f"<td style='{TD}'><a href='{job['job_url']}'>{job.get('title') or ''}</a>{repost}</td>"
-            f"<td style='{TD}'>{job.get('company') or ''}</td>"
+            f"<td style='{TD}'><a href='{_href(job.get('job_url'))}'>{_e(job.get('title'))}</a>{repost}</td>"
+            f"<td style='{TD}'>{_e(job.get('company'))}</td>"
+            f"<td style='{TD}'>{priority}</td>"
             f"<td style='{TD};{exp_style}'>{exp}</td>"
-            f"<td style='{TD}'>{job.get('location') or ''}</td>"
+            f"<td style='{TD}'>{_e(job.get('location'))}</td>"
             f"<td style='{TD}'>{_signals_cell(job)}</td>"
-            f"<td style='{TD};color:#666'>{SITE_NAMES.get(job.get('site'), job.get('site') or '')}</td>"
+            f"<td style='{TD};color:#666'>{_site_name(job.get('site'))}</td>"
             f"</tr>"
         )
     return "".join(out)
@@ -76,10 +157,14 @@ def _sources_table(jobs, fetched, failures):
         site = job.get("site")
         new_by_site[site] = new_by_site.get(site, 0) + 1
 
-    failed_sites = {f.split("/")[0].split(":")[0] for f in failures}
+    # "linkedin/ai engineer: throttled" and "ats:ashby/x: Timeout"
+    failed_sites = {f.split("/")[0] if f.startswith("ats:")
+                    else f.split("/")[0].split(":")[0] for f in failures}
+    failed_sites.discard("notion")
 
     rows = []
-    sites = (set(fetched) | set(new_by_site) | failed_sites) - {"_dropped", "_enrichment"}
+    sites = (set(fetched) | set(new_by_site) | failed_sites) 
+    sites = {s for s in sites if s and not s.startswith("_")}
     for site in sorted(sites):
         got = fetched.get(site, 0)
         new = new_by_site.get(site, 0)
@@ -89,8 +174,10 @@ def _sources_table(jobs, fetched, failures):
             status, colour = "no results", "#b26a00"
         else:
             status, colour = "ok", "#1a7f37"
+        if site in failed_sites and got:
+            status, colour = "partial", "#b26a00"
         rows.append(
-            f"<tr><td style='{TD}'>{SITE_NAMES.get(site, site)}</td>"
+            f"<tr><td style='{TD}'>{_site_name(site)}</td>"
             f"<td style='{TD}'>{got}</td><td style='{TD}'>{new}</td>"
             f"<td style='{TD};color:{colour}'>{status}</td></tr>"
         )
@@ -101,6 +188,19 @@ def _sources_table(jobs, fetched, failures):
         f"<tr><th style='{TH}'>Source</th><th style='{TH}'>Fetched</th>"
         f"<th style='{TH}'>New</th><th style='{TH}'>Status</th></tr>"
         f"{''.join(rows)}</table>"
+        f"<p style='color:#888;font-size:12px'>Applied-roles filter (Notion): "
+        f"{_e(fetched.get('_notion', 'off'))}. Scoring profile: "
+        f"{_e(fetched.get('_profile', 'missing'))}.</p>"
+    )
+
+
+def _band_summary(jobs):
+    counts = conversion.band_counts(jobs)
+    return (
+        f"{counts['7+ priority']} at 7+, "
+        f"{counts['6.5-6.9 review']} at 6.5 to 6.9, "
+        f"{counts['6.0-6.4 warm only']} warm only, "
+        f"{counts['under 6 skip']} under 6."
     )
 
 
@@ -108,7 +208,7 @@ def _html(jobs, failures, wa_ok, fetched=None):
     note = ""
     if failures:
         note = (f"<p style='color:#888;font-size:12px'>{len(failures)} queries "
-                f"were rate-limited or failed this run: {', '.join(failures[:8])}</p>")
+                f"were rate-limited or failed this run: {_e(', '.join(failures[:8]))}</p>")
 
     wa_line = ""
     if config.WA_TOKEN:
@@ -121,13 +221,17 @@ def _html(jobs, failures, wa_ok, fetched=None):
         f"<div style='font-family:-apple-system,Segoe UI,sans-serif'>"
         f"<h2 style='margin-bottom:4px'>{len(jobs)} new roles</h2>"
         f"<p style='color:#666;font-size:13px;margin-top:0'>"
-        f"Sorted with the most junior roles first.</p>"
+        f"Urgent deadlines first, then January priority estimate. "
+        f"Estimate only, verify fit on the official page. "
+        f"{_band_summary(jobs)}</p>"
         f"<table style='border-collapse:collapse;font-size:14px;width:100%'>"
         f"<tr>"
         f"<th style='{TH}'>Role</th><th style='{TH}'>Company</th>"
+        f"<th style='{TH}'>January priority</th>"
         f"<th style='{TH}'>Experience</th><th style='{TH}'>Location</th>"
         f"<th style='{TH}'>Signals</th><th style='{TH}'>Source</th>"
-        f"</tr>{_rows(jobs)}</table>{note}{wa_line}</div>"
+        f"</tr>{_rows(jobs)}</table>{note}{wa_line}"
+        f"{_sources_table(jobs, fetched or {}, failures)}</div>"
     )
 
 
@@ -136,9 +240,20 @@ def _plain(jobs):
     for j in jobs:
         badges = insights.badges(j)
         extra = f"\n  {' | '.join(badges)}" if badges else ""
+        gaps = ", ".join(
+            g["name"] + (" essential" if g.get("essential") else "")
+            for g in j.get("core_gaps") or [])
+        triage = (
+            f"[{j.get('priority_estimate')} {j.get('priority_band')}: "
+            f"{j.get('priority_action')}]"
+            + (f" gaps: {gaps}" if gaps else "")
+            + (f" | {j['employment_model']}"
+               if j.get("employment_model") not in (None, "Unknown") else "")
+        )
         lines.append(
             f"{j.get('title')} | {j.get('company')} | {j.get('exp_label')} | "
-            f"{j.get('location')} | {SITE_NAMES.get(j.get('site'), j.get('site'))}\n"
+            f"{j.get('location')} | {_site_name(j.get('site'))}\n"
+            f"  {triage}\n"
             f"  {j.get('job_url')}{extra}"
         )
     return "\n".join(lines) or "No new roles today."
@@ -185,19 +300,8 @@ def send_email(jobs, failures, wa_ok=False, fetched=None):
     return True
 
 
-def send_whatsapp(jobs):
-    """Short template ping. Requires an approved template with 2 body params."""
-    if not (config.WA_TOKEN and config.WA_PHONE_ID and config.WA_TO):
-        log.info("whatsapp not configured, skipping")
-        return False
-    if not jobs:
-        return False
-
-    top = jobs[0]
-    headline = f"{top.get('title')} at {top.get('company') or 'unknown'}"[:120]
-    headline = " ".join(headline.split())   # no newlines allowed in params
-
-    resp = requests.post(
+def _post_whatsapp(jobs, headline):
+    return requests.post(
         f"https://graph.facebook.com/v25.0/{config.WA_PHONE_ID}/messages",
         headers={"Authorization": f"Bearer {config.WA_TOKEN}"},
         json={
@@ -218,6 +322,26 @@ def send_whatsapp(jobs):
         },
         timeout=30,
     )
+
+
+def send_whatsapp(jobs):
+    """Short template ping. Requires an approved template with 2 body params."""
+    if not (config.WA_TOKEN and config.WA_PHONE_ID and config.WA_TO):
+        log.info("whatsapp not configured, skipping")
+        return False
+    if not jobs:
+        return False
+
+    top = jobs[0]
+    headline = f"{top.get('title')} at {top.get('company') or 'unknown'}"[:120]
+    headline = " ".join(headline.split())   # no newlines allowed in params
+
+    try:
+        resp = _post_whatsapp(jobs, headline)
+    except requests.RequestException as exc:
+        # The ping is optional. It must never stop the email that follows.
+        log.warning("whatsapp failed: %s", type(exc).__name__)
+        return False
     if resp.status_code >= 300:
         log.warning("whatsapp failed %s: %s", resp.status_code, resp.text[:400])
         return False
