@@ -11,7 +11,7 @@ permissions:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -31,6 +31,9 @@ jobs:
           WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
           WA_TO: ${{ secrets.WA_TO }}
           WA_TEMPLATE: job_digest
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DB: ${{ secrets.NOTION_DB }}
+          SCANNER_PROFILE: ${{ secrets.SCANNER_PROFILE }}
           FIRECRAWL_KEY: ${{ secrets.FIRECRAWL_KEY }}
         run: python main.py
 
