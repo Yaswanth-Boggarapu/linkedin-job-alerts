@@ -24,6 +24,13 @@ GLASSDOOR = "glassdoor"
 JOBS_IE = "jobs_ie"
 
 
+class NoListings(Exception):
+    """The page loaded but held no jobs: a changed layout or a block page.
+
+    Carries counts only, never page text, so it is safe in public logs.
+    """
+
+
 def _scrape(url, timeout_ms=60000):
     if not KEY:
         raise RuntimeError("FIRECRAWL_KEY not set")
@@ -118,6 +125,11 @@ def fetch_glassdoor(keyword):
            f"SRCH_IL.0,7_IN70_KO8,{8 + len(keyword)}.htm")
     md = _scrape(url)
     jobs = parse_glassdoor(md)
+    if not jobs:
+        # These searches always have results, so zero means something broke.
+        # Links without jobs points at the parser, no links at a block page.
+        links = md.count("/job-listing/")
+        raise NoListings(f"no listings ({len(md)} chars, {links} job links)")
     log.info("glassdoor/%s -> %d", keyword, len(jobs))
     return jobs
 

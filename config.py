@@ -92,6 +92,18 @@ RESULTS_PER_QUERY = 40
 HOURS_OLD = 26          # minimum window; dedupe handles the overlap
 MAX_HOURS_OLD = 72      # scan.hours_old() widens to this after a late run
 DELAY_BETWEEN_QUERIES = 4
+# LinkedIn blocks the runner on the second page, so ask for one page of ten
+# per search and leave longer gaps. Fourteen searches add about five minutes.
+SITE_LIMITS = {"linkedin": {"results": 10, "delay": 20}}
+
+
+def results_for(site):
+    return SITE_LIMITS.get(site, {}).get("results", RESULTS_PER_QUERY)
+
+
+def delay_for(site):
+    return SITE_LIMITS.get(site, {}).get("delay", DELAY_BETWEEN_QUERIES)
+
 
 # Drop anything whose title matches these before it reaches you.
 # Matched as whole words (see scan._EXCLUDE_RX), so "lead" no longer rejects

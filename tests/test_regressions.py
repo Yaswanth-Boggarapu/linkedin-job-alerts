@@ -10,6 +10,7 @@ import ats_source
 import config
 import enrich
 import filters
+import firecrawl_source
 import main
 import notify
 import notion_source
@@ -244,3 +245,37 @@ def test_workflow_passes_the_secrets():
     text = open(config.__file__.replace("config.py", ".github/workflows/daily.yml")).read()
     for name in ("NOTION_TOKEN", "NOTION_DB", "SCANNER_PROFILE"):
         assert f"secrets.{name}" in text
+
+
+def test_empty_glassdoor_page_is_a_failure(pipeline):
+    pipeline.setattr(scan, "_one", lambda *a: [])
+    pipeline.setattr(config, "FIRECRAWL_GLASSDOOR", ["data"])
+    pipeline.setattr(firecrawl_source, "_scrape", lambda url: "Just a moment...")
+    _, failures, fetched = scan.collect()
+    assert failures == ["glassdoor/data: no listings (16 chars, 0 job links)"]
+    assert fetched["glassdoor"] == 0
+    table = notify._sources_table([], {"glassdoor": 0}, failures)
+    assert "failed" in table and "no results" not in table
+
+
+def test_one_empty_glassdoor_page_keeps_the_others(pipeline):
+    good = ("[Data Analyst](https://www.glassdoor.ie/job-listing/x.htm?jl=1)"
+            "\n\nDublin\n")
+    pipeline.setattr(scan, "_one", lambda *a: [])
+    pipeline.setattr(config, "FIRECRAWL_GLASSDOOR", ["data", "analytics"])
+    pipeline.setattr(firecrawl_source, "_scrape",
+                     lambda url: good if "ireland-data-" in url else "")
+    jobs, failures, fetched = scan.collect()
+    assert fetched["glassdoor"] == len(jobs) == 1
+    assert len(failures) == 1
+
+
+def test_linkedin_gets_one_page_and_longer_gaps(pipeline):
+    wanted, waits = {}, []
+    pipeline.setattr(scan, "scrape_jobs", lambda **kw: wanted.update(
+        {kw["site_name"][0]: kw["results_wanted"]}))
+    pipeline.setattr(config, "SITES", ["linkedin", "indeed"])
+    pipeline.setattr(scan.time, "sleep", waits.append)
+    scan.collect()
+    assert wanted == {"linkedin": 10, "indeed": 40}
+    assert waits == [20, 4]

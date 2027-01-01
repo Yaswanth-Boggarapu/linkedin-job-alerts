@@ -51,7 +51,7 @@ def _one(site, role, location, hours=config.HOURS_OLD):
         site_name=[site],
         search_term=role,
         location=location,
-        results_wanted=config.RESULTS_PER_QUERY,
+        results_wanted=config.results_for(site),
         hours_old=hours,
         country_indeed=config.COUNTRY,
         linkedin_fetch_description=False,
@@ -138,7 +138,7 @@ def collect():
                 except Exception as exc:
                     failures.append(f"{label}: {type(exc).__name__}")
                     log.warning("%s failed: %s", label, exc)
-                time.sleep(config.DELAY_BETWEEN_QUERIES)
+                time.sleep(config.delay_for(site))
 
     # gradireland is not a JobSpy board: it has its own public JSON API.
     if config.USE_GRADIRELAND:
@@ -163,6 +163,10 @@ def collect():
                 key = found[0]["site"] if found else label
                 fetched[key] = fetched.get(key, 0) + len(found)
                 log.info("%s/%s -> %d", label, kw, len(found))
+            except firecrawl_source.NoListings as exc:
+                fetched.setdefault(label, 0)
+                failures.append(f"{label}/{kw}: {exc}")
+                log.warning("%s/%s: %s", label, kw, exc)
             except Exception as exc:
                 failures.append(f"{label}/{kw}: {type(exc).__name__}")
                 log.warning("%s/%s failed: %s", label, kw, exc)
