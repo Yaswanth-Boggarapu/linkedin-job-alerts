@@ -1,45 +1,43 @@
 {
-  "at": "2027-01-01T09:54:55+00:00",
+  "at": "2027-01-02T12:42:56+00:00",
   "dedupe": {
-    "dup_content": 6,
-    "dup_id": 59,
-    "new": 22,
+    "dup_content": 3,
+    "dup_id": 61,
+    "new": 15,
     "repost": 1,
-    "total": 87
+    "total": 79
   },
   "failures": [
     "ats:greenhouse/linkedin: HTTPError",
     "linkedin/ai engineer: blocked after 0 rows",
-    "linkedin/machine learning engineer: blocked after 10 rows",
-    "linkedin/data scientist: blocked after 0 rows",
-    "linkedin/data engineer: blocked after 10 rows",
-    "linkedin/data analyst: blocked after 10 rows",
-    "linkedin/graduate data: blocked after 10 rows",
-    "linkedin/applied ai engineer: blocked after 10 rows",
-    "linkedin/genai engineer: blocked after 0 rows",
-    "linkedin/llm engineer: blocked after 10 rows",
-    "linkedin/analytics engineer: blocked after 0 rows",
-    "linkedin/software engineer: blocked after 10 rows",
+    "linkedin/machine learning engineer: blocked after 0 rows",
+    "linkedin/data engineer: blocked after 0 rows",
+    "linkedin/data analyst: blocked after 0 rows",
+    "linkedin/applied ai engineer: blocked after 0 rows",
+    "linkedin/llm engineer: blocked after 0 rows",
+    "linkedin/software engineer: blocked after 0 rows",
     "linkedin/graduate software engineer: blocked after 0 rows",
-    "linkedin/automation engineer: blocked after 10 rows",
     "linkedin/business intelligence analyst: blocked after 0 rows",
-    "notion: failed (HTTPError)"
+    "glassdoor/data: no listings (322 chars, 0 job links)",
+    "glassdoor/analytics: no listings (322 chars, 0 job links)",
+    "glassdoor/machine-learning: no listings (322 chars, 0 job links)"
   ],
   "fetched": {
     "_dropped": {
-      "by_title": 65,
-      "dup_in_run": 12,
+      "already_applied": 1,
+      "by_title": 30,
+      "dup_in_run": 14,
       "experience_5plus": 3,
       "location_not_ireland": 2
     },
     "_enrichment": {
       "dead": 0,
-      "enriched": 4,
+      "enriched": 0,
       "hard_dropped": {},
-      "reclassified": 1,
-      "with_applicants": 4
+      "reclassified": 0,
+      "with_applicants": 0
     },
-    "_notion": "failed (HTTPError)",
+    "_notion": "ok",
     "_profile": "ok",
     "ats:ashby": 3,
     "ats:greenhouse": 13,
@@ -47,9 +45,9 @@
     "ats:smartrecruiters": 5,
     "glassdoor": 0,
     "gradireland": 49,
-    "indeed": 19,
-    "linkedin": 80
+    "indeed": 9,
+    "linkedin": 50
   },
-  "new": 22,
+  "new": 15,
   "recipients": 1
 }
